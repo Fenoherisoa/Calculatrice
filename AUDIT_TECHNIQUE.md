@@ -1,59 +1,33 @@
-# RFC CALCULATOR VAULT — Audit technique préliminaire
+# RFC CALCULATOR VAULT — Audit technique
 
 Date : 15 décembre 2026
 
 ## Résumé
 
-Le projet contient une architecture Android Kotlin/Jetpack Compose structurée : calculatrice, écran coffre, Room/SQLCipher, Android Keystore, export chiffré, collecteurs SMS/journal d'appels et WorkManager.
+Le projet Kotlin/Jetpack Compose a été extrait à la racine du dépôt. L'architecture existante est conservée : calculatrice, coffre, Room/SQLCipher, Android Keystore, archives SMS/journal d'appels, sauvegarde chiffrée, WorkManager et authentification biométrique.
 
-**Statut : non validé pour une utilisation avec des données personnelles réelles.** L'archive a été inspectée statiquement, mais aucune compilation ni exécution sur appareil n'a été possible dans l'environnement d'audit (Android SDK et Gradle non installés, téléchargement externe indisponible).
+## Corrections apportées
 
-## Points positifs constatés
+- Ajout du Gradle Wrapper 8.10.2 et d'un workflow GitHub Actions pour exécuter les tests et publier l'APK debug comme artefact.
+- Remplacement de la migration Room destructive par une migration version 1 vers 2 qui crée l'historique de sauvegarde sans supprimer les enregistrements existants. Aucune migration destructive de repli n'est configurée.
+- Persistance synchrone et vérifiée de la clé de base chiffrée et des paramètres PIN; les tentatives de récupération PIN partagent désormais le verrouillage progressif.
+- BiometricPrompt limité aux biométries fortes. Les nouveaux exports AES-GCM nécessitent une phrase secrète de huit caractères; les erreurs de déchiffrement d'enregistrements ne sont plus converties en contenu vide.
+- Export local avec un nom unique pour éviter l'écrasement d'une sauvegarde créée dans la même seconde.
+- Ajout d'une icône adaptative calculatrice/coffre, avec variante monochrome Android 13+.
+- Les instantanés programmés indiquent les données lues et offrent un choix « Manual Only ». La permission de notification est demandée uniquement après opt-in à un calendrier.
+- Suppression des permissions et composants de rôle SMS par défaut. Le récepteur SMS ne traitait pas le contenu du message reçu et le récepteur MMS était vide; demander ce rôle pouvait compromettre la réception des messages. L'import d'archives chiffrées dans le coffre reste disponible.
 
-- Aucun droit `INTERNET` déclaré dans `AndroidManifest.xml`.
-- Le code utilise Android Keystore et AES/GCM pour protéger certaines clés et données.
-- Le coffre utilise Room avec SQLCipher.
-- L'export `.rfcvault` dispose d'un mécanisme de chiffrement par phrase secrète.
-- Les demandes `READ_SMS` et `READ_CALL_LOG` sont lancées depuis l'interface du coffre après déverrouillage.
-- Les fichiers XML principaux du manifeste et des règles de sauvegarde sont syntaxiquement valides.
-- Un workflow GitHub Actions existe pour lancer les tests unitaires et produire un APK debug.
+## Confidentialité et stockage
 
-## Problèmes et risques à traiter
+- Aucun droit `INTERNET` ou `ACCESS_NETWORK_STATE` n'est déclaré.
+- Les permissions SMS, journal d'appels et contacts sont demandées depuis les fonctions correspondantes du coffre.
+- Les archives locales sont stockées dans Room chiffré par SQLCipher; les notes sont aussi chiffrées avec AES-GCM/Keystore. Les fichiers `.rfcvault` sont chiffrés avec AES-GCM et une clé PBKDF2.
+- Les sauvegardes Android du système excluent bases de données, préférences et fichiers privés.
 
-### Bloquant — compilation non vérifiée
+## Vérification et limites
 
-Le ZIP ne contient ni `gradlew` ni `gradle/wrapper/gradle-wrapper.jar`. Le workflow GitHub installe Gradle 8.10.2 séparément et n'a donc pas besoin du wrapper, mais une compilation locale avec `./gradlew` ne fonctionnera pas telle quelle. Ajouter le wrapper officiel depuis une installation Gradle fiable ou utiliser explicitement Gradle installé.
-
-### Élevé — migration destructive de la base
-
-`VaultDatabase.kt` utilise `fallbackToDestructiveMigration()`. Si une future version change le schéma sans migration, Room peut supprimer la base existante et donc les archives locales. Avant diffusion, remplacer ce comportement par des migrations Room explicites et tester les mises à niveau avec une copie de base.
-
-### Élevé — rôle d'application SMS incomplet
-
-Le manifeste déclare les composants nécessaires pour demander le rôle SMS par défaut. Cependant, `SmsDeliverReceiver` déclenche une synchronisation de lecture, et `WapPushDeliverReceiver` est vide. Le traitement complet attendu d'une application SMS par défaut n'est pas démontré. Ne pas demander le rôle SMS par défaut et ne pas utiliser la fonction de restauration vers la base SMS système tant que le flux SMS complet n'a pas été implémenté et testé. Pour l'archivage personnel, privilégier la lecture autorisée via `READ_SMS` sans devenir l'application SMS par défaut.
-
-### Moyen — permissions à justifier
-
-`SEND_SMS` et `RECEIVE_SMS` sont déclarées alors que le parcours principal est l'archivage local. Vérifier si elles sont strictement nécessaires. Les permissions SMS et Call Log sont sensibles et soumises aux règles Android/Google Play; leur présence dans le manifeste ne garantit pas leur approbation ni leur disponibilité sur tous les appareils.
-
-### Moyen — sauvegarde automatique en arrière-plan
-
-`AutoBackupWorker` lit les données du téléphone même lorsque l'interface du coffre n'est pas ouverte. C'est cohérent avec une sauvegarde automatique activée par l'utilisateur, mais l'écran de réglages doit expliquer clairement cette collecte en arrière-plan et permettre de désactiver le planificateur. Vérifier le comportement après redémarrage, révocation de permissions et verrouillage du coffre.
-
-### Moyen — récupération et perte de clé
-
-Les données protégées par Android Keystore peuvent devenir irrécupérables si la clé est invalidée ou si les données de l'application sont effacées. Tester le scénario de restauration depuis un fichier `.rfcvault` sur une installation propre, avec la phrase secrète de sauvegarde. Ne jamais promettre une récupération sans tester ce parcours.
-
-## Vérifications à exécuter avant diffusion
-
-1. `gradle testDebugUnitTest` avec JDK 17, Android SDK 35 et Gradle 8.10.2.
-2. `gradle assembleDebug` puis installation de l'APK sur le Redmi Note 11 Pro+ 5G.
-3. Tester la création du PIN, les tentatives incorrectes, la récupération et le verrouillage automatique.
-4. Tester les autorisations SMS/Call Log accordées, refusées puis révoquées.
-5. Tester l'archivage local, les doublons, l'export chiffré et l'import sur une installation propre.
-6. Tester le comportement hors ligne et vérifier qu'aucune donnée ne quitte l'appareil.
-7. Tester les mises à jour avec une base contenant déjà des archives, après mise en place de migrations Room.
-
-## Conclusion
-
-Le projet est une base de développement prometteuse, mais le ZIP seul ne prouve pas que l'APK compile, que toutes les fonctions fonctionnent ou que la restauration SMS est sûre. Ne pas y importer des messages ou journaux d'appels sensibles avant compilation, tests sur appareil et correction des points élevés ci-dessus.
+- Les fichiers XML Android ont été analysés syntaxiquement.
+- Le build local n'a pas pu être achevé : les dépôts Gradle/Maven n'étaient pas joignables dans cet environnement et aucun SDK Android n'est installé. Le JDK 17 et le wrapper sont présents; le workflow GitHub doit fournir la validation de build/test et l'APK artifact.
+- Aucune installation ni validation sur un Redmi Note 11 Pro+ 5G n'a été effectuée.
+- La migration 1→2 doit être exercée sur une copie d'une base réellement créée par la version 1 avant diffusion. Si Android Keystore est invalidé ou si les données applicatives sont effacées, les données locales ne sont pas récupérables sans une sauvegarde `.rfcvault` valide.
+- La restauration directe vers la base SMS système n'est pas prise en charge; les messages sont restaurés dans le coffre via une sauvegarde chiffrée.
