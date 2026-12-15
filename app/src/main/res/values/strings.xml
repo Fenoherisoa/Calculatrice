@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Disguised home-screen app label -->
+    <string name="app_name">Calculator</string>
+    <string name="vault_brand">RFC Calculator Vault</string>
+    <string name="brand_footer">RFC OFFICE – 2026</string>
+    <string name="developer_credit">RFC OFFICE</string>
+    <string name="notification_channel_backup">Vault Backup Status</string>
+    <string name="notification_channel_backup_desc">Local backup status notifications</string>
+</resources>
