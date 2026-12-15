@@ -27,7 +27,8 @@ Le projet Kotlin/Jetpack Compose a été extrait à la racine du dépôt. L'arch
 ## Vérification et limites
 
 - Les fichiers XML Android ont été analysés syntaxiquement.
-- Le build local n'a pas pu être achevé : les dépôts Gradle/Maven n'étaient pas joignables dans cet environnement et aucun SDK Android n'est installé. Le JDK 17 et le wrapper sont présents; le workflow GitHub doit fournir la validation de build/test et l'APK artifact.
+- Le workflow GitHub Actions du 15 décembre 2026 a réussi : tests unitaires, `assembleDebug` et téléversement de l'artefact APK (run `49501701847`). L'APK téléchargé est un ZIP valide.
+- Le build local n'a pas pu être achevé : les dépôts Gradle/Maven n'étaient pas joignables dans cet environnement. Le JDK 17 et le wrapper sont présents.
 - Aucune installation ni validation sur un Redmi Note 11 Pro+ 5G n'a été effectuée.
 - La migration 1→2 doit être exercée sur une copie d'une base réellement créée par la version 1 avant diffusion. Si Android Keystore est invalidé ou si les données applicatives sont effacées, les données locales ne sont pas récupérables sans une sauvegarde `.rfcvault` valide.
 - La restauration directe vers la base SMS système n'est pas prise en charge; les messages sont restaurés dans le coffre via une sauvegarde chiffrée.

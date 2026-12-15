@@ -83,4 +83,4 @@
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The local build has not yet been verified on a device.
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions has successfully run the unit tests, assembled the debug APK, and uploaded it as an artifact. No on-device validation has been performed yet.
